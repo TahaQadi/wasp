@@ -1,0 +1,23 @@
+app orderGenerator {
+  wasp: { version: "^0.18.0" },
+  title: "Order Generator",
+  client: { rootComponent: import { Root } from "@src/client/Root.jsx" }
+}
+
+route HomeRoute { path: "/", to: HomePage }
+page HomePage { component: import Home from "@src/client/pages/HomePage.jsx" }
+
+route AdminRoute { path: "/admin", to: AdminPage }
+page AdminPage { component: import Admin from "@src/client/pages/AdminPage.jsx" }
+
+route ContractsRoute { path: "/contracts/:clientId", to: ContractsPage }
+page ContractsPage { component: import Contracts from "@src/client/pages/ContractsPage.jsx" }
+
+query listClients { fn: import { listClients } from "@src/server/queries", entities: [Client] }
+query listContracts { fn: import { listContracts } from "@src/server/queries", entities: [Contract, ContractItem] }
+query getContract { fn: import { getContract } from "@src/server/queries", entities: [Contract, ContractItem] }
+query listOrders { fn: import { listOrders } from "@src/server/queries", entities: [Order, OrderItem] }
+
+action createClient { fn: import { createClient } from "@src/server/actions", entities: [Client] }
+action upsertContract { fn: import { upsertContract } from "@src/server/actions", entities: [Contract, ContractItem] }
+action placeOrder { fn: import { placeOrder } from "@src/server/actions", entities: [Order, OrderItem, Contract, ContractItem, Client] }
