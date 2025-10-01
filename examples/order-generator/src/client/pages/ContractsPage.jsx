@@ -7,14 +7,14 @@ import placeOrder from "@wasp/actions/placeOrder";
 
 export default function Contracts() {
   const params = useParams();
-  const clientId = params.clientId as string;
+  const clientId = params.clientId;
   const { data: contracts } = useQuery(listContracts, { clientId });
   const placeOrderAction = useAction(placeOrder);
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [quantities, setQuantities] = useState({});
 
   const activeContract = useMemo(() => contracts?.[0], [contracts]);
 
-  const setQty = (itemId: string, value: number) => setQuantities({ ...quantities, [itemId]: value });
+  const setQty = (itemId, value) => setQuantities({ ...quantities, [itemId]: value });
 
   const onPlaceOrder = async () => {
     if (!activeContract) return;
@@ -41,12 +41,12 @@ export default function Contracts() {
           </tr>
         </thead>
         <tbody>
-          {activeContract.items.map((it: any) => (
+          {activeContract.items.map((it) => (
             <tr key={it.id}>
               <td>{it.sku}</td>
               <td>{it.name}</td>
               <td>
-                {activeContract.currency} {Number(it.unitPrice).toFixed(2)} / {it.unit}
+                {activeContract.currency} {(it.unitPriceCents / 100).toFixed(2)} / {it.unit}
               </td>
               <td>
                 <input

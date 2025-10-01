@@ -1,0 +1,73 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Client {
+  id        String     @id @default(uuid())
+  name      String
+  email     String     @unique
+  createdAt DateTime   @default(now())
+  contracts Contract[]
+  orders    Order[]
+}
+
+model Contract {
+  id        String         @id @default(uuid())
+  clientId  String
+  client    Client         @relation(fields: [clientId], references: [id])
+  title     String
+  validFrom DateTime
+  validTo   DateTime?
+  currency  String         @default("USD")
+  items     ContractItem[]
+  orders    Order[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model ContractItem {
+  id             String      @id @default(uuid())
+  contractId     String
+  contract       Contract    @relation(fields: [contractId], references: [id])
+  sku            String
+  name           String
+  unitPriceCents Int
+  unit           String      @default("each")
+  isActive       Boolean     @default(true)
+  orderItems     OrderItem[]
+
+  @@index([contractId])
+}
+
+model Order {
+  id         String      @id @default(uuid())
+  clientId   String
+  client     Client      @relation(fields: [clientId], references: [id])
+  contractId String
+  contract   Contract    @relation(fields: [contractId], references: [id])
+  placedAt   DateTime    @default(now())
+  status     String      @default("pending")
+  totalCents Int
+  items      OrderItem[]
+
+  @@index([clientId])
+  @@index([contractId])
+}
+
+model OrderItem {
+  id             String       @id @default(uuid())
+  orderId        String
+  order          Order        @relation(fields: [orderId], references: [id])
+  contractItemId String
+  contractItem   ContractItem @relation(fields: [contractItemId], references: [id])
+  quantity       Int
+  unitPriceCents Int
+  lineTotalCents Int
+
+  @@index([orderId])
+}

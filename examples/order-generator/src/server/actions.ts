@@ -1,14 +1,13 @@
-import { prisma } from "@wasp/db";
-import type { Action } from "@wasp/actions/types";
+import type { CreateClient, UpsertContract, PlaceOrder } from "wasp/server/operations";
 
-export const createClient: Action<{ name: string; email: string }, { id: string }> = async (args, _context) => {
-  const client = await prisma.client.create({ data: { name: args.name, email: args.email } });
+export const createClient: CreateClient<{ name: string; email: string }, { id: string }> = async (args, context) => {
+  const client = await context.entities.Client.create({ data: { name: args.name, email: args.email } });
   return { id: client.id };
 };
 
-export const upsertContract: Action<{ clientId: string; title: string; validFrom: string; validTo?: string | null; currency?: string; items: Array<{ sku: string; name: string; unitPrice: string; unit?: string; isActive?: boolean }> }, { id: string }> = async (args, _context) => {
+export const upsertContract: UpsertContract<{ clientId: string; title: string; validFrom: string; validTo?: string | null; currency?: string; items: Array<{ sku: string; name: string; unitPrice: string; unit?: string; isActive?: boolean }> }, { id: string }> = async (args, context) => {
   const { clientId, title, validFrom, validTo, currency = "USD", items } = args;
-  const contract = await prisma.contract.create({
+  const contract = await context.entities.Contract.create({
     data: {
       clientId,
       title,
@@ -16,38 +15,42 @@ export const upsertContract: Action<{ clientId: string; title: string; validFrom
       validTo: validTo ? new Date(validTo) : null,
       currency,
       items: {
-        create: items.map((it) => ({
-          sku: it.sku,
-          name: it.name,
-          unitPrice: it.unitPrice,
-          unit: it.unit ?? "each",
-          isActive: it.isActive ?? true,
-        })),
+        create: items.map((it) => {
+          const unitPriceCents = Math.round(Number(it.unitPrice) * 100);
+          return {
+            sku: it.sku,
+            name: it.name,
+            unitPriceCents,
+            unit: it.unit ?? "each",
+            isActive: it.isActive ?? true,
+          };
+        }),
       },
     },
   });
   return { id: contract.id };
 };
 
-export const placeOrder: Action<{ clientId: string; contractId: string; items: Array<{ contractItemId: string; quantity: number }> }, { id: string }> = async (args, _context) => {
-  const contractItems = await prisma.contractItem.findMany({
+export const placeOrder: PlaceOrder<{ clientId: string; contractId: string; items: Array<{ contractItemId: string; quantity: number }> }, { id: string }> = async (args, context) => {
+  const contractItems = await context.entities.ContractItem.findMany({
     where: { id: { in: args.items.map((i) => i.contractItemId) }, contractId: args.contractId },
   });
 
-  const priceById = new Map(contractItems.map((ci) => [ci.id, ci.unitPrice]));
+  const priceById = new Map(contractItems.map((ci) => [ci.id, ci.unitPriceCents]));
   const orderItemsData = args.items.map((i) => {
     const unitPrice = priceById.get(i.contractItemId);
     if (!unitPrice) throw new Error("Invalid contract item");
-    const lineTotal = (BigInt(Math.round(Number(unitPrice) * 100)) * BigInt(i.quantity)).toString();
-    return { contractItemId: i.contractItemId, quantity: i.quantity, unitPrice: unitPrice as any, lineTotal: (Number(unitPrice) * i.quantity).toFixed(2) as any };
+    const unitPriceCents = Number(unitPrice);
+    const lineTotalCents = unitPriceCents * i.quantity;
+    return { contractItemId: i.contractItemId, quantity: i.quantity, unitPriceCents, lineTotalCents };
   });
-  const total = orderItemsData.reduce((acc, it) => acc + Number(it.lineTotal as any), 0).toFixed(2);
+  const totalCents = orderItemsData.reduce((acc, it) => acc + it.lineTotalCents, 0);
 
-  const order = await prisma.order.create({
+  const order = await context.entities.Order.create({
     data: {
       clientId: args.clientId,
       contractId: args.contractId,
-      total: total as any,
+      totalCents,
       items: { create: orderItemsData },
     },
   });

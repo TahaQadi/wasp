@@ -11,21 +11,21 @@ export default function Admin() {
   const upsertContractAction = useAction(upsertContract);
   const [clientName, setClientName] = useState("");
   const [clientEmail, setClientEmail] = useState("");
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [selectedClientId, setSelectedClientId] = useState(null);
   const [contractTitle, setContractTitle] = useState("");
   const [validFrom, setValidFrom] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [items, setItems] = useState([{ sku: "", name: "", unitPrice: "0.00", unit: "each" }]);
 
   const addItem = () => setItems([...items, { sku: "", name: "", unitPrice: "0.00", unit: "each" }]);
-  const updateItem = (idx: number, field: string, value: string) => {
+  const updateItem = (idx, field, value) => {
     const next = items.slice();
     // @ts-ignore
     next[idx][field] = value;
     setItems(next);
   };
 
-  const onCreateClient = async (e: React.FormEvent) => {
+  const onCreateClient = async (e) => {
     e.preventDefault();
     await createClientAction({ name: clientName, email: clientEmail });
     setClientName("");
@@ -33,7 +33,7 @@ export default function Admin() {
     await refetch();
   };
 
-  const onCreateContract = async (e: React.FormEvent) => {
+  const onCreateContract = async (e) => {
     e.preventDefault();
     if (!selectedClientId) return;
     await upsertContractAction({ clientId: selectedClientId, title: contractTitle, validFrom, currency, items });
